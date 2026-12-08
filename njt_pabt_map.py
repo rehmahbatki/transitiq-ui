@@ -1253,7 +1253,7 @@ pre.json{background:var(--bg);border:1px solid var(--bd);border-radius:6px;paddi
  <div class="sp"></div>
  <div class="clock" id="clk" title="Current time in New Jersey / New York. All times in this app are Eastern Time."></div>
  <label for="role">View as <select id="role"></select></label>
- <a href="/details" title="Original single-page data dashboard">Classic data view</a>
+ <a href="/details" title="Original single-page data dashboard">Data</a>
 </div>
 <nav class="tabs" id="nav"></nav>
 <div class="banner" id="banner"></div>
