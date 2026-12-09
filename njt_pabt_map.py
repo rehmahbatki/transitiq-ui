@@ -1720,7 +1720,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.
 
 /* ---------------- state ---------------- */
 const D={routes:[],byId:{},live:null,dash:null,tol:{early:60,late:300,severe:600}};
-const F={routes:new Set(),dir:'all',cls:new Set(['early','ok','late','severe','nodata','stale']),hot:true,shapes:true,stops:true,rq:'',rlive:false};
+const F={routes:new Set(),dir:'all',cls:new Set(['early','ok','late','severe','nodata','stale']),hot:false,shapes:true,stops:true,rq:'',rlive:false};
 let role='admin',maps=[],selVeh=null,busy=false,lastHash=null,ctx={};
 try{const s=JSON.parse(localStorage.getItem('tiq')||'{}');if(s.role)role=s.role;if(s.routes)F.routes=new Set(s.routes);}catch(e){}
 const save=()=>{try{localStorage.setItem('tiq',JSON.stringify({role,routes:[...F.routes]}))}catch(e){}};
