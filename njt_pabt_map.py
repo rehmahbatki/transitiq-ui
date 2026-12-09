@@ -296,7 +296,7 @@ class Static:
         self.pabt_origin = sorted([(t, s) for t, s, e in self.span_today if self.span[t][2] in self.pabt] +
                                   [(t, s - 86400) for t, s, e in self.span_yday if self.span[t][2] in self.pabt and s >= 86400],
                                   key=lambda x: x[1])
-        self._first_next = {}
+        self._first_next, self._next = {}, {}
         # scheduled trip starts per (route_id, direction_id), seconds from today's midnight: gives each hour's headway
         self.rd_starts = defaultdict(list)
         for t, s, e in self.span_today:
@@ -438,6 +438,20 @@ class Static:
             self._ref[key] = c
         return c
 
+    def next_stops(self, tid):
+        """{stop_id: the stop that follows it} on a trip, from stop_times order (cached)."""
+        c = self._next.get(tid)
+        if c is None:
+            with self.dblock:
+                rows = self.db.execute("SELECT stop_id FROM stop_times WHERE trip_id=? ORDER BY seq", (tid,)).fetchall()
+            c = {}
+            for (a,), (b,) in zip(rows, rows[1:]):
+                c.setdefault(a, b)
+            if len(self._next) > 30000:
+                self._next.clear()
+            self._next[tid] = c
+        return c
+
     def first_next_stop(self, tid):
         """First stop after the PABT origin on a trip: (stop_id, scheduled seconds) or None."""
         c = self._first_next.get(tid, 0)
@@ -509,7 +523,11 @@ class Static:
         ib = min(range(ia, len(pts)), key=lambda i: d2(pts[i], b))
         if ib <= ia or d2(pts[ia], a) > 1e-5 or d2(pts[ib], b) > 1e-5:  # stop more than ~350 m from the shape
             return straight, "straight"
-        return [[a[1], a[2]]] + [[la, lo] for la, lo in pts[ia:ib + 1]] + [[b[1], b[2]]], "shape"
+        path = [[a[1], a[2]]] + [[la, lo] for la, lo in pts[ia:ib + 1]] + [[b[1], b[2]]]
+        road = sum(miles(p[0], p[1], q[0], q[1]) for p, q in zip(path, path[1:]))
+        if road > 3 * miles(a[1], a[2], b[1], b[2]) + 1:  # the cut caught a loop of the shape, not the road between
+            return straight, "straight"
+        return path, "shape"
 
     def route_geo(self, rid):
         g = self._geo.get(rid)
@@ -1000,14 +1018,17 @@ class App:
             first = next((o for o in i["stops"] if o["src"] in ("feed", "derived")), None)
             if first:
                 by_stop[(first["id"], first["stop"])].append(first["delay"])
-            prev = None
+            prev, nxt = None, S.next_stops(t)
             for o in i["stops"]:
                 if o["src"] in ("feed", "derived") and o["delay"] is not None:
-                    if prev is not None:
+                    # only stops that follow each other in the schedule; a stop without its own delay breaks the chain
+                    if prev is not None and (nxt.get(prev["id"]) == o["id"] if nxt else True):
                         seg[(prev["id"], o["id"], prev["stop"], o["stop"])].append(o["delay"] - prev["delay"])
                         seg_routes[(prev["id"], o["id"], prev["stop"], o["stop"])].add(short(i["route"]))
                         seg_trip.setdefault((prev["id"], o["id"], prev["stop"], o["stop"]), t)
                     prev = o
+                else:
+                    prev = None
         routes_hot = sorted(({"id": r, "short": short(r), "long": S.routes.get(r, {}).get("long", ""), "n": len(d),
                               "mean": rnd(mean(d)), "median": rnd(statistics.median(d)),
                               "pct_late": rnd(100 * sum(x > late for x in d) / len(d))}
