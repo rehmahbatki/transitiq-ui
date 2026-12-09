@@ -1720,7 +1720,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.
 
 /* ---------------- state ---------------- */
 const D={routes:[],byId:{},live:null,dash:null,tol:{early:60,late:300,severe:600}};
-const F={routes:new Set(),dir:'all',cls:new Set(['early','ok','late','severe','nodata','stale']),hot:true,shapes:true,stops:true,bunch:true,rq:'',rlive:false};
+const F={routes:new Set(),dir:'all',cls:new Set(['early','ok','late','severe','nodata','stale']),hot:true,shapes:true,stops:true,rq:'',rlive:false};
 let role='admin',maps=[],selVeh=null,busy=false,lastHash=null,ctx={};
 try{const s=JSON.parse(localStorage.getItem('tiq')||'{}');if(s.role)role=s.role;if(s.routes)F.routes=new Set(s.routes);}catch(e){}
 const save=()=>{try{localStorage.setItem('tiq',JSON.stringify({role,routes:[...F.routes]}))}catch(e){}};
@@ -1789,10 +1789,9 @@ function drawHot(m,g){
 }
 const segPts=s=>(s.path&&s.path.length>1)?s.path:[s.a,s.b];
 const BUNCH='#9333ea';
-function drawBunch(m,g,only){ // purple link + rings around each bunched pair; only = route short names to keep, [] = none
+function drawBunch(m,g,only){ // Headways map only: purple link + rings around each bunched pair of the given routes
  g.clearLayers();const H=D.dash&&D.dash.headways;if(!H||!H.bunched_pairs||!D.live)return;const pos={};D.live.vehicles.forEach(v=>pos[v.id]=v);
  H.bunched_pairs.forEach(([a,b,hw,sh,short])=>{if(only&&!only.includes(short))return;const A=pos[a],B=pos[b];if(!A||!B)return;
-  if(only===null&&F.routes.size&&!(F.routes.has(A.route)))return;
   const tip=`<b>Bunched</b> · route ${esc(short)}<br>Bus ${esc(a)} and bus ${esc(b)}: ${mn(hw)} min apart, scheduled ${mn(sh)} min`;
   L.polyline([[A.lat,A.lon],[B.lat,B.lon]],{renderer:m._r.bus,color:BUNCH,weight:3,opacity:.9,dashArray:'4 5'}).bindTooltip(tip,{sticky:true}).addTo(g);
   [A,B].forEach(v=>L.circleMarker([v.lat,v.lon],{renderer:m._r.bus,interactive:false,radius:11,color:BUNCH,weight:2.5,fill:false}).addTo(g));});}
@@ -1938,7 +1937,6 @@ V.map={live:1,html(){
   <label class="tog">Delay hotspots <input type="checkbox" id="lh" ${F.hot?'checked':''}></label>
   <label class="tog">Route shapes (selected routes) <input type="checkbox" id="ls" ${F.shapes?'checked':''}></label>
   <label class="tog">Bus stops (when zoomed in) <input type="checkbox" id="lst" ${F.stops?'checked':''}></label>
-  <label class="tog"><span><span class="dot" style="background:${BUNCH}"></span> Bunched buses (frequent routes)</span> <input type="checkbox" id="lbn" ${F.bunch?'checked':''}></label>
   ${OK('route, direction and status filters')}${PH('area polygons and time-window replay filters')}
  </div></div>
  <div class="card mt"><h2>Matching buses <span class="faint" id="mcount"></span></h2><div class="tw" id="mtab"></div></div>`;
@@ -1964,15 +1962,13 @@ V.map={live:1,html(){
  $('lh').onchange=e=>{F.hot=e.target.checked;V.map.update();};
  $('ls').onchange=e=>{F.shapes=e.target.checked;changed(false);};
  $('lst').onchange=e=>{F.stops=e.target.checked;ds();};
- $('lbn').onchange=e=>{F.bunch=e.target.checked;V.map.update();};
- ctx.bng=L.layerGroup().addTo(m);
+
  $('mtab').onclick=e=>{const t=e.target.closest('[data-v]');if(t){openVeh(t.dataset.v);const v=D.live.vehicles.find(x=>x.id===t.dataset.v);if(v)m.setView([v.lat,v.lon],Math.max(m.getZoom(),14));}};
  if(F.routes.size&&F.shapes)drawShapes(m,ctx.sg,[...F.routes],true).then(()=>ctx.restack());
  V.map.update();
 },update(){
  if(!ctx.bl||!D.live)return;const vs=D.live.vehicles.filter(vis);ctx.bl.update(vs);
  if(F.hot)drawHot(ctx.m,ctx.hg);else ctx.hg.clearLayers();
- if(ctx.bng)drawBunch(ctx.m,ctx.bng,F.bunch?null:[]);
  if(ctx.restack)ctx.restack();
  if(document.activeElement!==$('rq'))ctx.list();
  $('mstat').textContent=`${vs.length.toLocaleString()} of ${D.live.vehicles.length.toLocaleString()} buses · updated ${D.live.updated?fT(D.live.updated):'–'} ET`;
